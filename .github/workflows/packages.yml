@@ -21,8 +21,14 @@ jobs:
       - name: Generate and build Arch packages
         shell: bash
         run: |
+          original_pkgbuild=$(mktemp)
+          trap 'rm -f "$original_pkgbuild"' EXIT
+          cp PKGBUILD "$original_pkgbuild"
           python3 packaging/make-pkgbuild.py
-          git diff --exit-code -- PKGBUILD
+          if ! cmp -s "$original_pkgbuild" PKGBUILD; then
+            echo '::error file=PKGBUILD::Recipe is stale. Run python3 packaging/make-pkgbuild.py and commit the result.'
+            exit 1
+          fi
           useradd -m builder
           install -d -o builder -g builder /tmp/pcrview-build
           install -m 644 -o builder -g builder PKGBUILD /tmp/pcrview-build/PKGBUILD
