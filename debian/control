@@ -1,0 +1,17 @@
+Source: pcrview
+Section: kde
+Priority: optional
+Maintainer: PcrView contributors <63706816+sisit135@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, extra-cmake-modules,
+ libkf6config-dev, libkf6coreaddons-dev, libplasma-dev, libtss2-dev, pkgconf,
+ qt6-base-dev, qt6-declarative-dev
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+
+Package: pcrview
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, plasma-workspace (>= 4:6.0),
+ libtss2-tcti-device0t64
+Description: TPM PCR desktop widget for KDE Plasma 6
+ Displays selected TPM PCR digests with configurable labels and truncation.
+ Reads from Linux sysfs, TPM2-TSS, or systemd-analyze JSON.

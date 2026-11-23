@@ -1,0 +1,14 @@
+/build/
+/stage/
+/src/PcrView/
+/pkg/
+/dist/
+/obj-*/
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/*.substvars
+/debian/files
+/debian/pcrview/
+*.pkg.tar.*
+*.src.tar.*
+*.log

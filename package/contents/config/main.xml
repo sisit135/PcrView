@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="selection" type="String"><default>7</default></entry>
+    <entry name="bank" type="String"><default>auto</default></entry>
+    <entry name="backend" type="String"><default>auto</default></entry>
+    <entry name="valueLength" type="Int"><default>16</default></entry>
+    <entry name="truncateMode" type="String"><default>prefix</default></entry>
+    <entry name="label" type="String"><default>PCR</default></entry>
+    <entry name="iconName" type="String"><default>security-high</default></entry>
+    <entry name="refreshSeconds" type="Int"><default>30</default></entry>
+    <entry name="sysfsRoot" type="String"><default>/sys/class/tpm/tpm0</default></entry>
+    <entry name="tcti" type="String"><default>device:/dev/tpmrm0</default></entry>
+    <entry name="executable" type="String"><default>systemd-analyze</default></entry>
+  </group>
+</kcfg>

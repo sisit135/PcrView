@@ -1,0 +1,63 @@
+name: Build packages
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 20
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git python cmake ninja extra-cmake-modules \
+            pkgconf libplasma kconfig kcoreaddons kirigami qt6-base qt6-declarative tpm2-tss
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and build Arch packages
+        shell: bash
+        run: |
+          python3 packaging/make-pkgbuild.py
+          git diff --exit-code -- PKGBUILD
+          useradd -m builder
+          install -d -o builder -g builder /tmp/pcrview-build
+          install -m 644 -o builder -g builder PKGBUILD /tmp/pcrview-build/PKGBUILD
+          cd /tmp/pcrview-build
+          runuser -u builder -- makepkg --noconfirm
+          runuser -u builder -- makepkg --source --noconfirm
+          install -Dm644 -t "$GITHUB_WORKSPACE/dist" PKGBUILD pcrview-[0-9]*.pkg.tar.zst ./*.src.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcrview-arch-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  debian:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential \
+            debhelper cmake ninja-build extra-cmake-modules pkgconf libkf6config-dev libkf6coreaddons-dev \
+            libplasma-dev libtss2-dev qt6-base-dev qt6-declarative-dev
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Debian package
+        run: |
+          cp -a "$GITHUB_WORKSPACE" /tmp/pcrview-build
+          cd /tmp/pcrview-build
+          DEB_BUILD_OPTIONS='parallel=2' dpkg-buildpackage -b -uc
+          install -Dm644 -t "$GITHUB_WORKSPACE/dist" /tmp/pcrview_*_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcrview-debian-13-amd64
+          path: dist/*.deb
+          if-no-files-found: error
