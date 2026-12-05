@@ -7,6 +7,9 @@ import org.kde.plasma.plasmoid
 
 PlasmoidItem {
     id: root
+    readonly property bool darkBackground: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+    readonly property color errorColor: darkBackground ? "#ff7770" : "#bc2825"
+    readonly property color warningColor: darkBackground ? "#ff9c43" : "#a95100"
     Plasmoid.icon: Plasmoid.configuration.iconName
     preferredRepresentation: fullRepresentation
     Layout.minimumWidth: Kirigami.Units.gridUnit * 16
@@ -61,39 +64,63 @@ PlasmoidItem {
         spacing: Kirigami.Units.smallSpacing
         Repeater {
             model: Plasmoid.pcrRows
-            delegate: RowLayout {
+            delegate: ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                Kirigami.Icon {
-                    source: Plasmoid.configuration.iconName
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                }
-                PC3.Label {
-                    text: (Plasmoid.configuration.label.length > 0
-                           ? Plasmoid.configuration.label + " " : "") + modelData.index
-                    textFormat: Text.PlainText
-                }
-                PC3.Label {
+
+                RowLayout {
                     Layout.fillWidth: true
-                    text: root.shorten(modelData.value)
-                    textFormat: Text.PlainText
-                    font.family: "monospace"
-                    elide: Text.ElideRight
+                    spacing: Kirigami.Units.smallSpacing
+                    Kirigami.Icon {
+                        source: Plasmoid.configuration.iconName
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    }
+                    PC3.Label {
+                        text: (Plasmoid.configuration.label.length > 0
+                               ? Plasmoid.configuration.label + " " : "") + modelData.index
+                        textFormat: Text.PlainText
+                    }
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        objectName: "pcrDigest"
+                        text: root.shorten(modelData.value)
+                        color: modelData.allZero ? root.warningColor : Kirigami.Theme.textColor
+                        textFormat: Text.PlainText
+                        font.family: "monospace"
+                        elide: Text.ElideRight
+                    }
+                }
+
+                PC3.Label {
+                    objectName: "emptyPcrWarning"
+                    Layout.fillWidth: true
+                    visible: modelData.allZero
+                    color: root.warningColor
+                    linkColor: color
+                    textFormat: Text.StyledText
+                    wrapMode: Text.WordWrap
+                    text: (modelData.index <= 7 ? i18n("Security warning: A boot measurement may be missing.")
+                                                : i18n("Security note: An all-zero digest can be normal for an unused PCR."))
+                          + ' <a href="https://fwupd.github.io/libfwupdplugin/hsi.html#empty-pcr-in-tpm"><u>'
+                          + i18n("Read fwupd’s guidance on empty PCRs") + '</u></a>'
+                    onLinkActivated: link => Qt.openUrlExternally(link)
                 }
             }
         }
         PC3.Label {
             Layout.fillWidth: true
+            objectName: "pcrErrorMessage"
             visible: Plasmoid.pcrError.length > 0
             text: Plasmoid.pcrError
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            color: Kirigami.Theme.negativeTextColor
+            color: root.errorColor
         }
         PC3.Label {
             Layout.fillWidth: true
+            visible: Plasmoid.pcrError.length === 0 && (Plasmoid.pcrBusy || Plasmoid.pcrSource.length > 0)
             text: Plasmoid.pcrBusy ? i18n("Reading PCRs…") : Plasmoid.pcrSource
             textFormat: Text.PlainText
             font.pointSize: Kirigami.Theme.smallFont.pointSize

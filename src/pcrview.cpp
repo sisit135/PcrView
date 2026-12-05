@@ -1,7 +1,10 @@
 #include <Plasma/Applet>
 #include <KPluginFactory>
+#include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -52,7 +55,22 @@ bool validDigest(const QString &value, const QString &bank)
 QVariantMap row(int index, const QString &bank, const QString &value)
 {
     return {{QStringLiteral("index"), index}, {QStringLiteral("bank"), bank},
-            {QStringLiteral("value"), value.toLower()}};
+            {QStringLiteral("value"), value.toLower()},
+            {QStringLiteral("allZero"), !value.isEmpty() && value.count(QLatin1Char('0')) == value.size()}};
+}
+
+bool localTpmMissing()
+{
+    const QDir sysClass(QStringLiteral("/sys/class"));
+    const QDir tpmClass(sysClass.filePath(QStringLiteral("tpm")));
+    const QDir devices(QStringLiteral("/dev"));
+    // An inaccessible device or an unavailable sysfs mount is not evidence of absence.
+    if (!sysClass.isReadable() || !devices.isReadable() || (tpmClass.exists() && !tpmClass.isReadable()))
+        return false;
+
+    const auto entries = QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot;
+    return tpmClass.entryList({QStringLiteral("tpm[0-9]*")}, entries).isEmpty()
+        && devices.entryList({QStringLiteral("tpm[0-9]*"), QStringLiteral("tpmrm[0-9]*")}, entries).isEmpty();
 }
 
 Result readSysfs(const QList<int> &indices, const QString &bank, const QString &root)
@@ -238,10 +256,22 @@ Result readPcrs(const QVariantMap &options)
     if (bank != QStringLiteral("auto") && digestBytes(bank) == 0)
         return failure(QStringLiteral("Unsupported PCR bank."));
     const QString backend = options.value(QStringLiteral("backend"), QStringLiteral("auto")).toString();
-    if (backend == QStringLiteral("systemd"))
-        return readSystemd(indices, bank, options.value(QStringLiteral("executable"), QStringLiteral("systemd-analyze")).toString());
-    const QString root = options.value(QStringLiteral("sysfsRoot"), QStringLiteral("/sys/class/tpm/tpm0")).toString();
-    const QString transport = options.value(QStringLiteral("tcti"), QStringLiteral("device:/dev/tpmrm0")).toString();
+    const QString defaultRoot = QStringLiteral("/sys/class/tpm/tpm0");
+    const QString defaultTransport = QStringLiteral("device:/dev/tpmrm0");
+    const QString defaultExecutable = QStringLiteral("systemd-analyze");
+    const QString root = options.value(QStringLiteral("sysfsRoot"), defaultRoot).toString();
+    const QString transport = options.value(QStringLiteral("tcti"), defaultTransport).toString();
+    const QString executable = options.value(QStringLiteral("executable"), defaultExecutable).toString();
+    const bool localSysfs = QDir::cleanPath(root).startsWith(QStringLiteral("/sys/class/tpm/"));
+    const bool localTransport = transport.startsWith(QStringLiteral("device:/dev/tpm"));
+    const bool usesLocalTpm = (backend == QStringLiteral("sysfs") && localSysfs)
+        || (backend == QStringLiteral("tss") && localTransport)
+        || (backend == QStringLiteral("systemd") && QFileInfo(executable).fileName() == defaultExecutable)
+        || (backend == QStringLiteral("auto") && localSysfs && localTransport);
+    if (usesLocalTpm && localTpmMissing())
+        return failure(QCoreApplication::translate("PcrView", "TPM not found. PcrView cannot display PCR values without a TPM."));
+
+    if (backend == QStringLiteral("systemd")) return readSystemd(indices, bank, executable);
     if (backend == QStringLiteral("sysfs")) return readSysfs(indices, bank, root);
     if (backend == QStringLiteral("tss")) return readTss(indices, bank, transport);
     if (backend != QStringLiteral("auto")) return failure(QStringLiteral("Unknown PCR backend."));

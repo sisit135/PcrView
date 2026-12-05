@@ -57,8 +57,11 @@ PCRVIEW_SOURCE_0
   cat > "$srcdir/PcrView/src/pcrview.cpp" <<'PCRVIEW_SOURCE_1'
 #include <Plasma/Applet>
 #include <KPluginFactory>
+#include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -109,7 +112,22 @@ bool validDigest(const QString &value, const QString &bank)
 QVariantMap row(int index, const QString &bank, const QString &value)
 {
     return {{QStringLiteral("index"), index}, {QStringLiteral("bank"), bank},
-            {QStringLiteral("value"), value.toLower()}};
+            {QStringLiteral("value"), value.toLower()},
+            {QStringLiteral("allZero"), !value.isEmpty() && value.count(QLatin1Char('0')) == value.size()}};
+}
+
+bool localTpmMissing()
+{
+    const QDir sysClass(QStringLiteral("/sys/class"));
+    const QDir tpmClass(sysClass.filePath(QStringLiteral("tpm")));
+    const QDir devices(QStringLiteral("/dev"));
+    // An inaccessible device or an unavailable sysfs mount is not evidence of absence.
+    if (!sysClass.isReadable() || !devices.isReadable() || (tpmClass.exists() && !tpmClass.isReadable()))
+        return false;
+
+    const auto entries = QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot;
+    return tpmClass.entryList({QStringLiteral("tpm[0-9]*")}, entries).isEmpty()
+        && devices.entryList({QStringLiteral("tpm[0-9]*"), QStringLiteral("tpmrm[0-9]*")}, entries).isEmpty();
 }
 
 Result readSysfs(const QList<int> &indices, const QString &bank, const QString &root)
@@ -295,10 +313,22 @@ Result readPcrs(const QVariantMap &options)
     if (bank != QStringLiteral("auto") && digestBytes(bank) == 0)
         return failure(QStringLiteral("Unsupported PCR bank."));
     const QString backend = options.value(QStringLiteral("backend"), QStringLiteral("auto")).toString();
-    if (backend == QStringLiteral("systemd"))
-        return readSystemd(indices, bank, options.value(QStringLiteral("executable"), QStringLiteral("systemd-analyze")).toString());
-    const QString root = options.value(QStringLiteral("sysfsRoot"), QStringLiteral("/sys/class/tpm/tpm0")).toString();
-    const QString transport = options.value(QStringLiteral("tcti"), QStringLiteral("device:/dev/tpmrm0")).toString();
+    const QString defaultRoot = QStringLiteral("/sys/class/tpm/tpm0");
+    const QString defaultTransport = QStringLiteral("device:/dev/tpmrm0");
+    const QString defaultExecutable = QStringLiteral("systemd-analyze");
+    const QString root = options.value(QStringLiteral("sysfsRoot"), defaultRoot).toString();
+    const QString transport = options.value(QStringLiteral("tcti"), defaultTransport).toString();
+    const QString executable = options.value(QStringLiteral("executable"), defaultExecutable).toString();
+    const bool localSysfs = QDir::cleanPath(root).startsWith(QStringLiteral("/sys/class/tpm/"));
+    const bool localTransport = transport.startsWith(QStringLiteral("device:/dev/tpm"));
+    const bool usesLocalTpm = (backend == QStringLiteral("sysfs") && localSysfs)
+        || (backend == QStringLiteral("tss") && localTransport)
+        || (backend == QStringLiteral("systemd") && QFileInfo(executable).fileName() == defaultExecutable)
+        || (backend == QStringLiteral("auto") && localSysfs && localTransport);
+    if (usesLocalTpm && localTpmMissing())
+        return failure(QCoreApplication::translate("PcrView", "TPM not found. PcrView cannot display PCR values without a TPM."));
+
+    if (backend == QStringLiteral("systemd")) return readSystemd(indices, bank, executable);
     if (backend == QStringLiteral("sysfs")) return readSysfs(indices, bank, root);
     if (backend == QStringLiteral("tss")) return readTss(indices, bank, transport);
     if (backend != QStringLiteral("auto")) return failure(QStringLiteral("Unknown PCR backend."));
@@ -440,6 +470,9 @@ import org.kde.plasma.plasmoid
 
 PlasmoidItem {
     id: root
+    readonly property bool darkBackground: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+    readonly property color errorColor: darkBackground ? "#ff7770" : "#bc2825"
+    readonly property color warningColor: darkBackground ? "#ff9c43" : "#a95100"
     Plasmoid.icon: Plasmoid.configuration.iconName
     preferredRepresentation: fullRepresentation
     Layout.minimumWidth: Kirigami.Units.gridUnit * 16
@@ -494,39 +527,63 @@ PlasmoidItem {
         spacing: Kirigami.Units.smallSpacing
         Repeater {
             model: Plasmoid.pcrRows
-            delegate: RowLayout {
+            delegate: ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                Kirigami.Icon {
-                    source: Plasmoid.configuration.iconName
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                }
-                PC3.Label {
-                    text: (Plasmoid.configuration.label.length > 0
-                           ? Plasmoid.configuration.label + " " : "") + modelData.index
-                    textFormat: Text.PlainText
-                }
-                PC3.Label {
+
+                RowLayout {
                     Layout.fillWidth: true
-                    text: root.shorten(modelData.value)
-                    textFormat: Text.PlainText
-                    font.family: "monospace"
-                    elide: Text.ElideRight
+                    spacing: Kirigami.Units.smallSpacing
+                    Kirigami.Icon {
+                        source: Plasmoid.configuration.iconName
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    }
+                    PC3.Label {
+                        text: (Plasmoid.configuration.label.length > 0
+                               ? Plasmoid.configuration.label + " " : "") + modelData.index
+                        textFormat: Text.PlainText
+                    }
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        objectName: "pcrDigest"
+                        text: root.shorten(modelData.value)
+                        color: modelData.allZero ? root.warningColor : Kirigami.Theme.textColor
+                        textFormat: Text.PlainText
+                        font.family: "monospace"
+                        elide: Text.ElideRight
+                    }
+                }
+
+                PC3.Label {
+                    objectName: "emptyPcrWarning"
+                    Layout.fillWidth: true
+                    visible: modelData.allZero
+                    color: root.warningColor
+                    linkColor: color
+                    textFormat: Text.StyledText
+                    wrapMode: Text.WordWrap
+                    text: (modelData.index <= 7 ? i18n("Security warning: A boot measurement may be missing.")
+                                                : i18n("Security note: An all-zero digest can be normal for an unused PCR."))
+                          + ' <a href="https://fwupd.github.io/libfwupdplugin/hsi.html#empty-pcr-in-tpm"><u>'
+                          + i18n("Read fwupd’s guidance on empty PCRs") + '</u></a>'
+                    onLinkActivated: link => Qt.openUrlExternally(link)
                 }
             }
         }
         PC3.Label {
             Layout.fillWidth: true
+            objectName: "pcrErrorMessage"
             visible: Plasmoid.pcrError.length > 0
             text: Plasmoid.pcrError
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            color: Kirigami.Theme.negativeTextColor
+            color: root.errorColor
         }
         PC3.Label {
             Layout.fillWidth: true
+            visible: Plasmoid.pcrError.length === 0 && (Plasmoid.pcrBusy || Plasmoid.pcrSource.length > 0)
             text: Plasmoid.pcrBusy ? i18n("Reading PCRs…") : Plasmoid.pcrSource
             textFormat: Text.PlainText
             font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -647,6 +704,8 @@ PCRVIEW_SOURCE_7
 
   cat > "$srcdir/PcrView/tests/tst_pcrview.cpp" <<'PCRVIEW_SOURCE_8'
 #include <QAction>
+#include <QColor>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QPointer>
@@ -654,6 +713,7 @@ PCRVIEW_SOURCE_7
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrl>
 #include <KConfigPropertyMap>
 #include <KPluginMetaData>
 #include <Plasma/Applet>
@@ -678,6 +738,7 @@ private:
     std::unique_ptr<Plasma::Containment> m_containment;
     std::unique_ptr<Plasma::Applet> m_applet;
     QPointer<PlasmaQuick::AppletQuickItem> m_item;
+    QUrl m_openedUrl;
 
     QString fixturePath() const
     {
@@ -701,7 +762,24 @@ private:
         return m_applet->property("pcrBusy").toBool();
     }
 
+    static QQuickItem *findItem(QQuickItem *parent, const QString &name)
+    {
+        if (!parent) return nullptr;
+        if (parent->objectName() == name) return parent;
+        for (auto *child : parent->childItems()) {
+            if (auto *match = findItem(child, name)) return match;
+        }
+        return nullptr;
+    }
+
+    QQuickItem *widgetItem(const QString &name) const
+    {
+        return findItem(m_item->fullRepresentationItem(), name);
+    }
+
 private Q_SLOTS:
+    void captureOpenedUrl(const QUrl &url) { m_openedUrl = url; }
+
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
@@ -790,7 +868,7 @@ private Q_SLOTS:
         action->trigger();
         QTRY_VERIFY(!busy());
         QVERIFY(rows().isEmpty());
-        QVERIFY(!m_applet->property("pcrError").toString().isEmpty());
+        QVERIFY(m_applet->property("pcrError").toString().startsWith(QStringLiteral("sysfs:")));
         QTRY_VERIFY(action->isEnabled());
 
         QVERIFY(writeDigest('c'));
@@ -801,6 +879,88 @@ private Q_SLOTS:
                  QString(64, QLatin1Char('c')));
         QVERIFY(m_applet->property("pcrError").toString().isEmpty());
         QTRY_VERIFY(action->isEnabled());
+    }
+
+    void missingTpmReplacesPcrRowsAndPreservesSettings_data()
+    {
+        QTest::addColumn<QString>("backend");
+        for (const auto *backend : {"auto", "sysfs", "tss", "systemd"})
+            QTest::newRow(backend) << QString::fromLatin1(backend);
+    }
+
+    void missingTpmReplacesPcrRowsAndPreservesSettings()
+    {
+        const auto entries = QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot;
+        if (!QDir(QStringLiteral("/sys/class/tpm")).entryList({QStringLiteral("tpm[0-9]*")}, entries).isEmpty()
+            || !QDir(QStringLiteral("/dev")).entryList({QStringLiteral("tpm[0-9]*"), QStringLiteral("tpmrm[0-9]*")}, entries).isEmpty())
+            QSKIP("This test needs a host or container without a local TPM.");
+
+        QFETCH(QString, backend);
+        auto *configuration = m_applet->configuration();
+        const QString root = QStringLiteral("/sys/class/tpm/tpm0");
+        configuration->insert(QStringLiteral("sysfsRoot"), root);
+        configuration->insert(QStringLiteral("backend"), backend);
+        configuration->insert(QStringLiteral("label"), QStringLiteral("Boot PCR"));
+        configuration->insert(QStringLiteral("valueLength"), 12);
+        QTRY_VERIFY(m_applet->property("pcrError").toString().startsWith(QStringLiteral("TPM not found.")));
+        QVERIFY(rows().isEmpty());
+        QVERIFY(!widgetItem(QStringLiteral("pcrDigest")));
+        auto *message = widgetItem(QStringLiteral("pcrErrorMessage"));
+        QVERIFY(message && message->isVisible());
+        QCOMPARE(message->property("text"), m_applet->property("pcrError"));
+        const auto color = message->property("color").value<QColor>();
+        QVERIFY(color.isValid() && color.red() > color.green() && color.red() > color.blue());
+        QCOMPARE(configuration->value(QStringLiteral("selection")).toString(), QStringLiteral("7"));
+        QCOMPARE(configuration->value(QStringLiteral("backend")).toString(), backend);
+        QCOMPARE(configuration->value(QStringLiteral("sysfsRoot")).toString(), root);
+        QCOMPARE(configuration->value(QStringLiteral("label")).toString(), QStringLiteral("Boot PCR"));
+        QCOMPARE(configuration->value(QStringLiteral("valueLength")).toInt(), 12);
+
+        configuration->insert(QStringLiteral("backend"), QStringLiteral("sysfs"));
+        configuration->insert(QStringLiteral("sysfsRoot"), m_fixture.path());
+        QTRY_COMPARE(rows().size(), 1);
+        QVERIFY(!message->isVisible());
+    }
+
+    void zeroDigestShowsWarningAndLink()
+    {
+        const QString digestName = QStringLiteral("pcrDigest");
+        const QString warningName = QStringLiteral("emptyPcrWarning");
+        QTRY_VERIFY(widgetItem(digestName));
+        const auto normalColor = widgetItem(digestName)->property("color").value<QColor>();
+
+        QVERIFY(writeDigest('0'));
+        m_applet->contextualActions().first()->trigger();
+        QTRY_VERIFY(!busy());
+        auto *digest = widgetItem(digestName);
+        auto *warning = widgetItem(warningName);
+        QVERIFY(digest && warning && warning->isVisible());
+        QVERIFY(digest->mapToItem(warning->parentItem(), QPointF()).y() < warning->y());
+        const auto warningColor = warning->property("color").value<QColor>();
+        QVERIFY(warningColor.isValid() && warningColor != normalColor);
+        QVERIFY(warningColor.red() > warningColor.green() && warningColor.green() > warningColor.blue());
+        QCOMPARE(digest->property("color").value<QColor>(), warningColor);
+        const QString warningText = warning->property("text").toString();
+        QVERIFY(warningText.contains(QStringLiteral("Security warning")));
+        const QString fwupdUrl = QStringLiteral("https://fwupd.github.io/libfwupdplugin/hsi.html#empty-pcr-in-tpm");
+        QVERIFY(warningText.contains(QStringLiteral("href=\"%1\"><u>").arg(fwupdUrl)));
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "captureOpenedUrl");
+        const bool activated = QMetaObject::invokeMethod(warning, "linkActivated", Q_ARG(QString, fwupdUrl));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+        QVERIFY(activated);
+        QCOMPARE(m_openedUrl, QUrl(fwupdUrl));
+
+        // The visible prefix can still be all zeros even when the full digest isn't.
+        {
+            QFile file(fixturePath());
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            QCOMPARE(file.write(QByteArray(63, '0') + "1\n"), 65);
+        }
+        m_applet->contextualActions().first()->trigger();
+        QTRY_VERIFY(!busy());
+        QVERIFY(rows().first().toMap().value(QStringLiteral("value")).toString().endsWith(QLatin1Char('1')));
+        QVERIFY(!widgetItem(warningName)->isVisible());
+        QCOMPARE(widgetItem(digestName)->property("color").value<QColor>(), normalColor);
     }
 };
 
