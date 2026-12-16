@@ -1,7 +1,7 @@
 # PcrView: embedded source, no external source downloads.
 pkgname=pcrview
-pkgver=0.1.0
-pkgrel=4
+pkgver=1.0.0
+pkgrel=1
 pkgdesc='Configurable TPM PCR desktop widget for KDE Plasma 6'
 arch=('x86_64' 'aarch64')
 license=('GPL-3.0-only')
@@ -12,12 +12,12 @@ source=()
 sha256sums=()
 
 prepare() {
-  mkdir -p "$srcdir/PcrView/"{src,tests}
+  mkdir -p "$srcdir/PcrView/"{src,tests,docs,assets}
   mkdir -p "$srcdir/PcrView/package/contents/"{ui,config}
 
   cat > "$srcdir/PcrView/CMakeLists.txt" <<'PCRVIEW_SOURCE_0'
 cmake_minimum_required(VERSION 3.22)
-project(PcrView VERSION 0.1.0 LANGUAGES CXX)
+project(PcrView VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -418,7 +418,7 @@ PCRVIEW_SOURCE_1
         "Description": "Display configurable TPM PCR values on the desktop",
         "Icon": "security-high",
         "Category": "System Information",
-        "Version": "0.1.0",
+        "Version": "1.0.0",
         "License": "GPL-3.0-only"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
@@ -1646,37 +1646,161 @@ Public License instead of this License.  But first, please read
 PCRVIEW_SOURCE_9
 
   cat > "$srcdir/PcrView/README.md" <<'PCRVIEW_SOURCE_10'
-# PcrView
+![PcrView — TPM PCR monitor for KDE Plasma](assets/pcrview-banner.svg)
 
-PcrView displays selected TPM PCR digests on the KDE Plasma 6 desktop. Configure the PCRs, hash bank, icon, label, digest length, and update interval. Right-click the widget and choose **Refresh** for a manual read. The tooltip shows full digests.
+See your TPM measurements at a glance on the KDE Plasma 6 desktop.
 
-PcrView reads Linux TPM sysfs by default and falls back to the TPM2-TSS API. You can also select `systemd-analyze` JSON in the widget settings. The TPM2-TSS backend needs access to the configured TPM device.
+## Get started
 
-## Install
+1. Download the package for your system from [GitHub Releases](https://github.com/sisit135/PcrView/releases).
+2. Open a terminal in the download folder and install it.
+   - Arch Linux x86_64: `sudo pacman -U ./pcrview-*.pkg.tar.zst`
+   - Debian 13 amd64: `sudo apt install ./pcrview_*.deb`
+3. Open Plasma’s **Add Widgets** menu and add **PcrView** to your desktop.
+4. Right-click the widget to choose which PCRs to show or select **Refresh**. Hover over it to see the full digests.
 
-Download a package from a successful **Build packages** run under GitHub **Actions**. Install it on the matching distribution, then add **PcrView** from Plasma’s **Add Widgets** menu.
+[Documentation](docs/README.md) · [GPLv3 license](LICENSE)
+PCRVIEW_SOURCE_10
 
-- Arch Linux x86_64: `sudo pacman -U ./pcrview-*.pkg.tar.zst`. To build from the included `PKGBUILD`, run `makepkg -si`.
-- Debian 13 amd64: `sudo apt install ./pcrview_*.deb`.
+  cat > "$srcdir/PcrView/assets/pcrview-banner.svg" <<'PCRVIEW_SOURCE_11'
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="1200" height="360" viewBox="0 0 1200 360"
+     role="img" aria-labelledby="banner-title banner-description">
+  <title id="banner-title">PcrView</title>
+  <desc id="banner-description">TPM PCR monitor for KDE Plasma. A shield on a chip, surrounded by lock, key, and fingerprint icons on a navy to teal gradient.</desc>
+
+  <defs>
+    <linearGradient id="background-gradient" x1="0" y1="0" x2="1200" y2="360"
+                    gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#101b34"/>
+      <stop offset="1" stop-color="#124b4e"/>
+    </linearGradient>
+  </defs>
+
+  <g id="background" inkscape:groupmode="layer" inkscape:label="Background">
+    <rect width="1200" height="360" fill="url(#background-gradient)"/>
+  </g>
+
+  <g id="scattered-icons" inkscape:groupmode="layer" inkscape:label="Scattered security icons"
+     fill="none" stroke="#8de2da" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <g id="padlock" inkscape:label="Padlock" transform="translate(756 88) rotate(-13)" opacity="0.62">
+      <rect x="-17" y="-4" width="34" height="25" rx="4"/>
+      <path d="M-10-4v-8a10 10 0 0 1 20 0v8 M0 5v7"/>
+    </g>
+    <g id="key" inkscape:label="Key" transform="translate(1085 87) rotate(-24)" opacity="0.66">
+      <circle cx="-11" cy="0" r="10"/>
+      <path d="M-1 0h31 M18 0v7 M26 0v5"/>
+    </g>
+    <g id="fingerprint" inkscape:label="Fingerprint" transform="translate(783 269) rotate(13)" opacity="0.59">
+      <path d="M-17 0a17 17 0 0 1 34 0c0 9-1 13-3 19
+               M-11 5V0a11 11 0 0 1 22 0c0 8-1 14-4 20
+               M-6 17c1-4 1-8 1-13V0a5 5 0 0 1 10 0c0 7-1 14-4 20
+               M0 0c0 8-1 14-3 19 M-12 15l1-4"/>
+    </g>
+    <g id="small-shield" inkscape:label="Small shield" transform="translate(1109 251) rotate(12)" opacity="0.57">
+      <path d="M0-20c6 5 12 6 18 7v11c0 11-8 18-18 23C-10 16-18 9-18-2v-11c6-1 12-2 18-7z
+               M-7 0l5 5 9-10"/>
+    </g>
+    <g id="accent-dots" inkscape:label="Accent dots" fill="#9beee3" stroke="none" opacity="0.48">
+      <circle cx="714" cy="191" r="3"/>
+      <circle cx="844" cy="61" r="2.5"/>
+      <circle cx="1038" cy="289" r="3"/>
+      <circle cx="1141" cy="150" r="2.5"/>
+    </g>
+  </g>
+
+  <g id="chip-illustration" inkscape:groupmode="layer" inkscape:label="TPM chip and shield"
+     transform="translate(935 180)">
+    <rect x="-73" y="-73" width="146" height="146" rx="23" fill="#123745"
+          stroke="#8ee9dd" stroke-width="3"/>
+    <rect x="-59" y="-59" width="118" height="118" rx="15" fill="none"
+          stroke="#7ed2c9" stroke-opacity="0.34" stroke-width="1.5"/>
+    <path id="chip-pins" d="M-40-73v-16 M0-73v-16 M40-73v-16
+                           M-40 73v16 M0 73v16 M40 73v16
+                           M-73-40h-16 M-73 0h-16 M-73 40h-16
+                           M73-40h16 M73 0h16 M73 40h16"
+          fill="none" stroke="#81d7ce" stroke-width="3" stroke-linecap="round"/>
+    <path id="main-shield" d="M0-40c11 8 24 12 37 14v21c0 20-14 35-37 47C-23 30-37 15-37-5v-21c13-2 26-6 37-14z"
+          fill="#1b5158" stroke="#a1f3e5" stroke-width="3" stroke-linejoin="round"/>
+    <path id="checkmark" d="m-14 0 10 10L17-11" fill="none" stroke="#c7fff0"
+          stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g id="typography" inkscape:groupmode="layer" inkscape:label="Editable heading and subtitle"
+     font-family="-apple-system-body, ui-sans-serif, -apple-system, system-ui, Segoe UI, Helvetica, Apple Color Emoji, Arial, sans-serif, Segoe UI Emoji, Segoe UI Symbol">
+    <text id="product-name" x="76" y="169" font-size="90" font-weight="700"
+          letter-spacing="-3" fill="#f2fcff">PcrView</text>
+    <text id="product-description" x="82" y="228" font-size="34"
+          fill="#bce3e7">TPM PCR monitor for KDE Plasma</text>
+  </g>
+</svg>
+PCRVIEW_SOURCE_11
+
+  cat > "$srcdir/PcrView/docs/README.md" <<'PCRVIEW_SOURCE_12'
+# PcrView documentation
+
+## Configure the widget
+
+Right-click PcrView and open its settings. Choose the PCRs and hash bank, then
+adjust the icon, label, digest length, and refresh interval. Enter PCR indices
+from 0 to 23 as a comma- or space-separated list. Set the refresh interval to
+`0` to refresh manually from the right-click menu. Hover over the widget to see
+the full digests.
+
+### PCR backends
+
+| Backend | When to use it |
+| --- | --- |
+| Automatic | Start here. PcrView reads Linux TPM sysfs first, then falls back to TPM2-TSS. |
+| Linux TPM sysfs | Read PCR measurements exposed by the kernel. The default TPM directory is `/sys/class/tpm/tpm0`. |
+| TPM2-TSS | Read directly through the TPM2-TSS API. Give your session access to the configured TPM device, which defaults to `/dev/tpmrm0`. |
+| systemd-analyze JSON | Use the JSON output of `systemd-analyze pcrs`. systemd chooses its own hash bank. Use sysfs or TPM2-TSS to select a bank explicitly. |
+
+If PcrView displays **TPM not found**, check that a TPM is available and enabled
+in the machine’s firmware. PcrView highlights all-zero digests and links to
+[fwupd’s guidance on empty PCRs](https://fwupd.github.io/libfwupdplugin/hsi.html#empty-pcr-in-tpm).
+
+## Get development builds
+
+Download packages from a successful **Build packages** run in
+[GitHub Actions](https://github.com/sisit135/PcrView/actions/workflows/packages.yml).
+On Arch, you can also build from the included `PKGBUILD` with `makepkg -si`.
+
+## Verify release provenance
+
+Pushing the `v1.0` tag builds version `1.0.0` and publishes the release after
+GitHub attests the binary packages, Arch source archive, and `PKGBUILD`.
+Verify a downloaded file with the GitHub CLI. Substitute the filename to check
+another release asset.
+
+```sh
+gh attestation verify ./pcrview_1.0.0-1_amd64.deb \
+  --repo sisit135/PcrView \
+  --signer-workflow sisit135/PcrView/.github/workflows/packages.yml \
+  --source-ref refs/tags/v1.0
+```
 
 ## Build from source
 
-With Qt 6, KDE Frameworks 6, libplasma, TPM2-TSS development files, ECM, pkg-config, and Ninja installed:
+Install CMake, Ninja, ECM, pkg-config, and the development libraries for Qt 6,
+KDE Frameworks 6, libplasma, and TPM2-TSS. From the project directory, run:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
 cmake --build build
 ```
 
-For the offscreen integration tests, configure with `-DBUILD_TESTING=ON`, build,
-and run `ctest --test-dir build --output-on-failure`.
+To run the integration tests, configure with `-DBUILD_TESTING=ON`, build, and
+run `ctest --test-dir build --output-on-failure`.
 
-Regenerate the standalone Arch recipe after editing its embedded source with `python3 packaging/make-pkgbuild.py`.
+Regenerate the standalone Arch recipe after changing its embedded files:
 
-## License
-
-[GNU General Public License v3.0 only](LICENSE).
-PCRVIEW_SOURCE_10
+```sh
+python3 packaging/make-pkgbuild.py
+```
+PCRVIEW_SOURCE_12
 }
 
 build() {
@@ -1691,4 +1815,8 @@ package() {
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$srcdir/PcrView/README.md" \
     "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$srcdir/PcrView/assets/pcrview-banner.svg" \
+    "$pkgdir/usr/share/doc/$pkgname/assets/pcrview-banner.svg"
+  install -Dm644 "$srcdir/PcrView/docs/README.md" \
+    "$pkgdir/usr/share/doc/$pkgname/docs/README.md"
 }

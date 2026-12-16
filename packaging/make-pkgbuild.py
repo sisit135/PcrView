@@ -16,12 +16,14 @@ files = [
     "tests/tst_pcrview.cpp",
     "LICENSE",
     "README.md",
+    "assets/pcrview-banner.svg",
+    "docs/README.md",
 ]
 
 parts = ["""# PcrView: embedded source, no external source downloads.
 pkgname=pcrview
-pkgver=0.1.0
-pkgrel=4
+pkgver=1.0.0
+pkgrel=1
 pkgdesc='Configurable TPM PCR desktop widget for KDE Plasma 6'
 arch=('x86_64' 'aarch64')
 license=('GPL-3.0-only')
@@ -32,7 +34,7 @@ source=()
 sha256sums=()
 
 prepare() {
-  mkdir -p "$srcdir/PcrView/"{src,tests}
+  mkdir -p "$srcdir/PcrView/"{src,tests,docs,assets}
   mkdir -p "$srcdir/PcrView/package/contents/"{ui,config}
 """]
 
@@ -59,6 +61,10 @@ package() {
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$srcdir/PcrView/README.md" \\
     "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$srcdir/PcrView/assets/pcrview-banner.svg" \\
+    "$pkgdir/usr/share/doc/$pkgname/assets/pcrview-banner.svg"
+  install -Dm644 "$srcdir/PcrView/docs/README.md" \\
+    "$pkgdir/usr/share/doc/$pkgname/docs/README.md"
 }
 """)
 

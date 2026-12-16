@@ -1,30 +1,14 @@
-# PcrView
+![PcrView — TPM PCR monitor for KDE Plasma](assets/pcrview-banner.svg)
 
-PcrView displays selected TPM PCR digests on the KDE Plasma 6 desktop. Configure the PCRs, hash bank, icon, label, digest length, and update interval. Right-click the widget and choose **Refresh** for a manual read. The tooltip shows full digests.
+See your TPM measurements at a glance on the KDE Plasma 6 desktop.
 
-PcrView reads Linux TPM sysfs by default and falls back to the TPM2-TSS API. You can also select `systemd-analyze` JSON in the widget settings. The TPM2-TSS backend needs access to the configured TPM device.
+## Get started
 
-## Install
+1. Download the package for your system from [GitHub Releases](https://github.com/sisit135/PcrView/releases).
+2. Open a terminal in the download folder and install it.
+   - Arch Linux x86_64: `sudo pacman -U ./pcrview-*.pkg.tar.zst`
+   - Debian 13 amd64: `sudo apt install ./pcrview_*.deb`
+3. Open Plasma’s **Add Widgets** menu and add **PcrView** to your desktop.
+4. Right-click the widget to choose which PCRs to show or select **Refresh**. Hover over it to see the full digests.
 
-Download a package from a successful **Build packages** run under GitHub **Actions**. Install it on the matching distribution, then add **PcrView** from Plasma’s **Add Widgets** menu.
-
-- Arch Linux x86_64: `sudo pacman -U ./pcrview-*.pkg.tar.zst`. To build from the included `PKGBUILD`, run `makepkg -si`.
-- Debian 13 amd64: `sudo apt install ./pcrview_*.deb`.
-
-## Build from source
-
-With Qt 6, KDE Frameworks 6, libplasma, TPM2-TSS development files, ECM, pkg-config, and Ninja installed:
-
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
-cmake --build build
-```
-
-For the offscreen integration tests, configure with `-DBUILD_TESTING=ON`, build,
-and run `ctest --test-dir build --output-on-failure`.
-
-Regenerate the standalone Arch recipe after editing its embedded source with `python3 packaging/make-pkgbuild.py`.
-
-## License
-
-[GNU General Public License v3.0 only](LICENSE).
+[Documentation](docs/README.md) · [GPLv3 license](LICENSE)
